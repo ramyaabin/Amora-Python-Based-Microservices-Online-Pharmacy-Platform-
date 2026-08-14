@@ -845,3 +845,93 @@ I want this project to go beyond simply creating a functional online pharmacy in
 Most importantly, Amora will be a **continuous personal learning project**. I intend to use it as a practical environment to try new Python technologies, experiment with modern architectural approaches, learn from implementation challenges, and continuously improve my software engineering skills.
 
 The finished project should demonstrate my ability to design and develop a modern **Python-first microservices application** suitable for a portfolio targeting **Python Backend, Full-Stack, AI Engineering, and Software Engineering positions**.
+
+#  Project Status & Implementation Note
+
+**Amora is an actively developed, phased microservices project.**
+
+The goal of this project is to build a production-inspired, Python-first online pharmacy platform while exploring modern software architecture, distributed systems, event-driven communication, and cloud-native development.
+
+Because Amora is designed as a genuine microservices system, the platform is being implemented incrementally rather than generating all services as a single monolithic application or creating placeholder services that are not actually functional.
+
+### Current Phase — Microservices Foundation
+
+The current implementation provides a working foundation consisting of:
+
+- **Django + HTMX** — Mobile-first web frontend
+- **FastAPI API Gateway** — Central API entry point
+- **Authentication Service** — Registration, login, JWT authentication, roles, and token management
+- **Medicine Service** — Medicine catalogue, search, filtering, sorting, and 50 sample medicines
+- **Cart Service** — Independent cart management and product integration
+- **Notification Service** — Event-driven RabbitMQ consumer
+- **PostgreSQL** — Independent persistence for individual services
+- **Redis** — Caching/rate limiting infrastructure
+- **RabbitMQ** — Asynchronous event-driven communication
+- **Docker Compose** — Local multi-service orchestration
+
+The current phase establishes the core architectural boundaries and communication patterns required for the remaining services.
+
+###  Planned Development Phases
+
+The following services are intentionally planned for subsequent development phases:
+
+1. **Prescription Service**
+   - Secure prescription upload
+   - Prescription status management
+   - Pharmacist review
+   - Approval/rejection workflow
+   - Audit history
+
+2. **Inventory Service**
+   - Stock management
+   - Stock reservation
+   - Stock release
+   - Low-stock events
+
+3. **Order Service**
+   - Order creation
+   - Order lifecycle
+   - Order history
+   - Checkout workflow
+
+4. **Saga / Checkout Orchestration**
+   - Inventory reservation
+   - Prescription validation
+   - Payment processing
+   - Compensating transactions
+   - Failure recovery
+
+5. **Payment Service**
+   - Mock payment provider
+   - Payment lifecycle
+   - Provider abstraction for future integration
+
+6. **Delivery Service**
+   - Shipment management
+   - Delivery status
+   - Tracking workflow
+
+7. **Advanced Infrastructure**
+   - OpenTelemetry distributed tracing
+   - Advanced monitoring
+   - CI/CD
+   - Kubernetes deployment
+   - Additional security and reliability mechanisms
+
+### Architectural Principle
+
+A key objective of Amora is to ensure that the application is a **genuine microservices system rather than a monolith presented as microservices**.
+
+Each service is designed around a clear business responsibility, owns its data, and communicates with other services through defined APIs and asynchronous events where appropriate.
+
+Services are therefore implemented and validated progressively before introducing additional distributed-system complexity.
+
+> **This README reflects the current implementation status. Planned services are not represented as completed functionality.**
+
+### Development Philosophy
+
+The project follows a **build → test → integrate → observe → extend** approach.
+
+This allows each architectural layer to be implemented as a functional component while progressively evolving Amora toward a complete, scalable, event-driven online pharmacy platform.
+
+All pharmacy products, customer information, prescriptions, payments, and transactions used during development are **demo/sample data**. The project is intended for educational, portfolio, and software-engineering demonstration purposes and does not provide medical diagnosis or automated medical advice.
