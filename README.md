@@ -933,3 +933,26 @@ The project follows a **build → test → integrate → observe → extend** ap
 This allows each architectural layer to be implemented as a functional component while progressively evolving Amora toward a complete, scalable, event-driven online pharmacy platform.
 
 All pharmacy products, customer information, prescriptions, payments, and transactions used during development are **demo/sample data**. The project is intended for educational, portfolio, and software-engineering demonstration purposes and does not provide medical diagnosis or automated medical advice.
+
+## Implementation Status
+
+| Component | Status |
+|---|---|
+| Django + HTMX Frontend |  Implemented |
+| API Gateway |  Implemented |
+| Authentication Service |  Implemented |
+| Medicine Service |  Implemented |
+| 50 Demo Medicines |  Implemented |
+| Cart Service |  Implemented |
+| RabbitMQ Event Infrastructure |  Implemented |
+| Notification Service |  Implemented |
+| Redis Infrastructure |  Implemented |
+| Prescription Service |  Planned |
+| Inventory Service |  Planned |
+| Order Service |  Planned |
+| Saga Checkout |  Planned |
+| Payment Service |  Planned |
+| Delivery Service |  Planned |
+| OpenTelemetry |  Planned |
+| Kubernetes |  Planned |
+| CI/CD |  Planned |
