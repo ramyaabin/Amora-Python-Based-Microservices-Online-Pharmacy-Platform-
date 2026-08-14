@@ -926,8 +926,6 @@ Each service is designed around a clear business responsibility, owns its data, 
 
 Services are therefore implemented and validated progressively before introducing additional distributed-system complexity.
 
-> **This README reflects the current implementation status. Planned services are not represented as completed functionality.**
-
 ### Development Philosophy
 
 The project follows a **build → test → integrate → observe → extend** approach.
