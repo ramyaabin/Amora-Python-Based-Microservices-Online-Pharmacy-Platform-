@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block nav_orders %}active{% endblock %}
+{% block content %}
+  <h1 style="font-size:1.2rem;margin-bottom:12px;">Your Orders</h1>
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% elif not orders %}
+    <div class="alert alert-info">No orders yet. Add something to your cart and check out.</div>
+  {% else %}
+    {% for order in orders %}
+      <a href="{% url 'order_detail' order.id %}" class="med-card" style="margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="mono" style="font-size:0.78rem;color:var(--muted);">{{ order.id|slice:":8" }}…</span>
+          <span class="rx-tag" style="border-color:var(--brand);color:var(--brand-dark);">{{ order.status }}</span>
+        </div>
+        <div class="price-tag"><span>{{ order.items|length }} item(s)</span><span>${{ order.total }}</span></div>
+      </a>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

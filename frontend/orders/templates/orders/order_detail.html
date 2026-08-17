@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block nav_orders %}active{% endblock %}
+{% block content %}
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% else %}
+    <h1 style="font-size:1.2rem;margin-bottom:4px;">Order {{ order.id|slice:":8" }}…</h1>
+    <span class="rx-tag" style="border-color:var(--brand);color:var(--brand-dark);">{{ order.status }}</span>
+    {% if order.cancellation_reason %}
+      <div class="alert alert-error" style="margin-top:12px;">Reason: {{ order.cancellation_reason }}</div>
+    {% endif %}
+    {% if order.status == "PRESCRIPTION_REVIEW" %}
+      <div class="alert alert-info" style="margin-top:12px;">Waiting on pharmacist review of your linked prescription. This page will show PAID once it's approved and charged.</div>
+    {% endif %}
+
+    <div class="section-title">Items</div>
+    {% for item in order.items %}
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);">
+        <span>{{ item.name }} × {{ item.quantity }}</span>
+        <span class="mono">${{ item.line_total }}</span>
+      </div>
+    {% endfor %}
+    <div style="display:flex;justify-content:space-between;padding:14px 0;font-weight:700;">
+      <span>Total</span><span class="mono">${{ order.total }}</span>
+    </div>
+
+    {% if payment %}
+      <div class="section-title">Payment</div>
+      <div class="med-card">
+        <div>Status: <strong>{{ payment.status }}</strong></div>
+        <div class="mono" style="font-size:0.78rem;color:var(--muted);">Reference: {{ payment.provider_reference }}</div>
+      </div>
+    {% endif %}
+
+    {% if delivery %}
+      <div class="section-title">Delivery</div>
+      <div class="med-card">
+        <div>Status: <strong>{{ delivery.status }}</strong></div>
+        <div style="font-size:0.8rem;color:var(--muted);">{{ delivery.address_line }}</div>
+      </div>
+    {% endif %}
+
+    {% if order.status == "PENDING" or order.status == "PRESCRIPTION_REVIEW" or order.status == "CONFIRMED" or order.status == "PAYMENT_PENDING" %}
+      <form method="post" action="{% url 'cancel_order' order.id %}" style="margin-top:16px;">
+        {% csrf_token %}
+        <button class="btn-secondary" type="submit">Cancel order</button>
+      </form>
+    {% endif %}
+  {% endif %}
+{% endblock %}

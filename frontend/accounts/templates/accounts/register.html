@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1 style="font-size:1.2rem;margin-bottom:16px;">Create your Amora account</h1>
+  <form method="post">
+    {% csrf_token %}
+    <div class="field"><label>Email</label><input type="email" name="email" required></div>
+    <div class="field"><label>Password</label><input type="password" name="password" minlength="8" required></div>
+    <div class="field"><label>Confirm password</label><input type="password" name="confirm_password" minlength="8" required></div>
+    <button class="btn-primary" type="submit">Create account</button>
+  </form>
+  <p style="margin-top:14px;font-size:0.85rem;color:var(--muted);">
+    Already have an account? <a href="{% url 'login' %}" style="color:var(--brand-dark);font-weight:600;">Log in</a>
+  </p>
+{% endblock %}

@@ -1,0 +1,52 @@
+# Background consumer workers (no HTTP port, no readiness/liveness probes -
+# they're long-running RabbitMQ consumers, not web servers). Mirrors
+# docker-compose's notification_worker / order_worker services, which reuse
+# their sibling service's image with a different container command.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notification-worker
+  namespace: amora
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: notification-worker } }
+  template:
+    metadata: { labels: { app: notification-worker } }
+    spec:
+      containers:
+        - name: notification-worker
+          image: amora/notification_service:latest
+          command: ["python", "-m", "app.consumer"]
+          envFrom:
+            - configMapRef: { name: amora-config }
+          env:
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: amora-secrets, key: JWT_SECRET } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-worker
+  namespace: amora
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: order-worker } }
+  template:
+    metadata: { labels: { app: order-worker } }
+    spec:
+      containers:
+        - name: order-worker
+          image: amora/order_service:latest
+          command: ["python", "-m", "app.worker"]
+          envFrom:
+            - configMapRef: { name: amora-config }
+          env:
+            - { name: ORDER_DATABASE_URL, value: "postgresql+asyncpg://order_user:order_pass@postgres:5432/order_db" }
+            - { name: CART_SERVICE_URL, value: "http://cart:8003" }
+            - { name: INVENTORY_SERVICE_URL, value: "http://inventory:8004" }
+            - { name: MEDICINE_SERVICE_URL, value: "http://medicine:8002" }
+            - { name: PRESCRIPTION_SERVICE_URL, value: "http://prescription:8007" }
+            - { name: PAYMENT_SERVICE_URL, value: "http://payment:8008" }
+            - { name: DELIVERY_SERVICE_URL, value: "http://delivery:8009" }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: amora-secrets, key: JWT_SECRET } }

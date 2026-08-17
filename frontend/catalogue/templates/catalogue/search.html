@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block nav_search %}active{% endblock %}
+{% block content %}
+  <form hx-get="{% url 'search_results' %}" hx-target="#search-results" hx-trigger="keyup changed delay:300ms from:input">
+    <div class="searchbar">
+      <input type="text" name="q" value="{{ q }}" placeholder="Search medicines, generics, brands…" autocomplete="off" autofocus>
+    </div>
+  </form>
+
+  <div class="chip-row" style="margin-top:12px;">
+    {% for c in categories %}
+      <a class="chip" hx-get="{% url 'search_results' %}?category={{ c|urlencode }}" hx-target="#search-results">{{ c }}</a>
+    {% endfor %}
+  </div>
+
+  <div id="search-results" style="margin-top:16px;">
+    {% include "catalogue/_results.html" %}
+  </div>
+{% endblock %}

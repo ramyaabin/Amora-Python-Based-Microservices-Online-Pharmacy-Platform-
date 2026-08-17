@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1 style="font-size:1.2rem;margin-bottom:12px;">Your Prescriptions</h1>
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% elif not prescriptions %}
+    <div class="alert alert-info">No prescriptions uploaded yet.</div>
+  {% else %}
+    {% for p in prescriptions %}
+      <div class="med-card" style="margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;">
+          <span class="mono" style="font-size:0.78rem;color:var(--muted);">{{ p.id|slice:":8" }}…</span>
+          <span class="rx-tag" style="border-color:var(--brand);color:var(--brand-dark);">{{ p.status }}</span>
+        </div>
+        {% if p.pharmacist_notes %}<div style="font-size:0.8rem;margin-top:6px;">Pharmacist note: {{ p.pharmacist_notes }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  {% endif %}
+  <a href="{% url 'upload_prescription' %}" class="btn-secondary" style="display:block;text-align:center;text-decoration:none;margin-top:8px;">Upload another</a>
+{% endblock %}

@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-bootstrap-script
+  namespace: amora
+data:
+  bootstrap-databases.sh: |
+    #!/bin/sh
+    # Idempotent database/user bootstrap, safe to run on EVERY `docker compose up`
+    # (not just on a fresh Postgres data volume, unlike a docker-entrypoint-initdb.d
+    # script). This is what fixes the class of bug where adding a new service to
+    # docker-compose.yml silently does nothing for anyone with a pre-existing
+    # postgres_data volume, because /docker-entrypoint-initdb.d only ever runs
+    # once, at first-ever cluster init.
+    #
+    # Runs as its own one-shot "db_bootstrap" service in docker-compose.yml,
+    # which every application service depends on via `service_completed_successfully`.
+    set -e
+
+    SERVICES="auth:auth_user:auth_pass medicine:medicine_user:medicine_pass cart:cart_user:cart_pass inventory:inventory_user:inventory_pass order:order_user:order_pass prescription:prescription_user:prescription_pass payment:payment_user:payment_pass delivery:delivery_user:delivery_pass"
+
+    for entry in $SERVICES; do
+      db=$(echo "$entry" | cut -d: -f1)_db
+      user=$(echo "$entry" | cut -d: -f2)
+      pass=$(echo "$entry" | cut -d: -f3)
+
+      echo "Ensuring role '$user' exists..."
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-SQL
+        DO \$\$
+        BEGIN
+          IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '$user') THEN
+            CREATE USER $user WITH PASSWORD '$pass';
+          END IF;
+        END
+        \$\$;
+    SQL
+
+      echo "Ensuring database '$db' exists..."
+      psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+        -c "SELECT 'CREATE DATABASE $db OWNER $user' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = '$db')\gexec"
+    done
+
+    echo "Database bootstrap complete: all service databases/users present."

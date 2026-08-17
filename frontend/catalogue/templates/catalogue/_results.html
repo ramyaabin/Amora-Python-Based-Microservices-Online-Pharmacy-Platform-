@@ -1,0 +1,11 @@
+{% if error %}
+  <div class="alert alert-error">{{ error }}</div>
+{% elif not medicines %}
+  <div class="alert alert-info">No medicines match your search yet — try a different name or category.</div>
+{% else %}
+  <div class="grid">
+    {% for m in medicines %}
+      {% include "catalogue/_medicine_card.html" with m=m %}
+    {% endfor %}
+  </div>
+{% endif %}

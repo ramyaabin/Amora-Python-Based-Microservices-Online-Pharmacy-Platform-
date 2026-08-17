@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory
+  namespace: amora
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: inventory }
+  template:
+    metadata:
+      labels: { app: inventory }
+    spec:
+      containers:
+        - name: inventory
+          image: amora/inventory_service:latest  # built from services/inventory_service/Dockerfile
+          ports: [{ containerPort: 8004 }]
+          envFrom:
+            - configMapRef: { name: amora-config }
+          env:
+            - { name: INVENTORY_DATABASE_URL, value: "postgresql+asyncpg://inventory_user:inventory_pass@postgres:5432/inventory_db" }
+            - { name: MEDICINE_SERVICE_URL, value: "http://medicine:8002" }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: amora-secrets, key: JWT_SECRET } }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8004 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8004 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory
+  namespace: amora
+spec:
+  selector: { app: inventory }
+  ports: [{ port: 8004, targetPort: 8004 }]

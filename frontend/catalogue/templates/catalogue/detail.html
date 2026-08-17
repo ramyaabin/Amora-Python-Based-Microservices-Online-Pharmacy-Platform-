@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% else %}
+    <div class="med-thumb" style="height:160px;border-radius:16px;font-size:3rem;">💊</div>
+    <h1 style="margin:16px 0 4px;font-size:1.3rem;">{{ medicine.name }}</h1>
+    <div style="color:var(--muted);font-size:0.9rem;">{{ medicine.generic_name }} · {{ medicine.manufacturer }}</div>
+
+    {% if medicine.prescription_required %}
+      <span class="rx-tag" style="margin-top:10px;">Prescription required</span>
+    {% endif %}
+
+    <p style="font-size:0.9rem;line-height:1.5;margin-top:14px;">{{ medicine.description }}</p>
+
+    <div class="price-tag" style="font-size:1.3rem;margin-top:16px;">
+      <span>${{ medicine.price }}</span>
+      <span class="mono" style="font-size:0.75rem;color:var(--muted);">{{ medicine.stock_quantity }} in stock</span>
+    </div>
+
+    <div id="add-to-cart-area" style="margin-top:18px;">
+      <button class="btn-primary"
+        hx-post="{% url 'add_to_cart' medicine.id %}"
+        hx-target="#add-to-cart-area"
+        hx-swap="innerHTML">
+        Add to cart
+      </button>
+    </div>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-typecheck:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - auth_service
+          - medicine_service
+          - cart_service
+          - inventory_service
+          - order_service
+          - notification_service
+          - prescription_service
+          - payment_service
+          - delivery_service
+          - api_gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ruff + mypy
+        run: pip install ruff mypy
+      - name: Ruff lint
+        run: ruff check services/${{ matrix.service }}/app shared
+      - name: mypy (advisory - does not fail the build yet)
+        run: mypy services/${{ matrix.service }}/app --ignore-missing-imports || true
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - auth_service
+          - medicine_service
+          - cart_service
+          - inventory_service
+          - order_service
+          - prescription_service
+          - payment_service
+          - delivery_service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install service dependencies
+        run: pip install -r services/${{ matrix.service }}/requirements.txt pytest
+      - name: Run unit tests
+        working-directory: services/${{ matrix.service }}
+        env:
+          PYTHONPATH: ${{ github.workspace }}:.
+        run: pytest tests -v
+
+  frontend-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Django
+        run: pip install -r frontend/requirements.txt
+      - name: Django system check
+        working-directory: frontend
+        run: python manage.py check
+
+  build-images:
+    runs-on: ubuntu-latest
+    needs: [unit-tests, frontend-check]
+    strategy:
+      matrix:
+        service:
+          - { name: auth_service, dockerfile: services/auth_service/Dockerfile }
+          - { name: medicine_service, dockerfile: services/medicine_service/Dockerfile }
+          - { name: cart_service, dockerfile: services/cart_service/Dockerfile }
+          - { name: inventory_service, dockerfile: services/inventory_service/Dockerfile }
+          - { name: order_service, dockerfile: services/order_service/Dockerfile }
+          - { name: notification_service, dockerfile: services/notification_service/Dockerfile }
+          - { name: prescription_service, dockerfile: services/prescription_service/Dockerfile }
+          - { name: payment_service, dockerfile: services/payment_service/Dockerfile }
+          - { name: delivery_service, dockerfile: services/delivery_service/Dockerfile }
+          - { name: api_gateway, dockerfile: services/api_gateway/Dockerfile }
+          - { name: web, dockerfile: frontend/Dockerfile }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image (no push - this pipeline stops at "deploy-ready")
+        run: docker build -f ${{ matrix.service.dockerfile }} -t amora/${{ matrix.service.name }}:${{ github.sha }} .
+
+  dependency-scan:
+    runs-on: ubuntu-latest
+    needs: [build-images]
+    steps:
+      - uses: actions/checkout@v4
+      - name: pip-audit every service's requirements.txt
+        run: |
+          pip install pip-audit
+          for req in services/*/requirements.txt frontend/requirements.txt; do
+            echo "=== $req ==="
+            pip-audit -r "$req" || true
+          done

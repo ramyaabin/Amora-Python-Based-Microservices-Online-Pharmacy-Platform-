@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block nav_cart %}active{% endblock %}
+{% block content %}
+  <h1 style="font-size:1.2rem;margin-bottom:12px;">Your Cart</h1>
+  <div id="cart-items">
+    {% include "cart/_cart_items.html" %}
+  </div>
+  {% if cart.items %}
+    <form method="post" action="{% url 'checkout' %}">
+      {% csrf_token %}
+      <button class="btn-primary" style="margin-top:12px;" type="submit">Place order</button>
+    </form>
+    <div class="demo-banner" style="margin-top:12px;">
+      Payment is a mock provider (no real charge). If any item needs a
+      prescription, your order will wait for pharmacist review before it's
+      charged.
+    </div>
+  {% endif %}
+{% endblock %}

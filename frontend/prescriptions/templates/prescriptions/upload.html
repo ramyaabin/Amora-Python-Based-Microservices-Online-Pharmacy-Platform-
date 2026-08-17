@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1 style="font-size:1.2rem;margin-bottom:12px;">Upload a Prescription</h1>
+  <div class="demo-banner">PDF, JPG, or PNG, up to 10MB. A pharmacist reviews every upload manually — nothing here is auto-approved.</div>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="field">
+      <label>File</label>
+      <input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
+    </div>
+    <button class="btn-primary" type="submit">Upload</button>
+  </form>
+{% endblock %}

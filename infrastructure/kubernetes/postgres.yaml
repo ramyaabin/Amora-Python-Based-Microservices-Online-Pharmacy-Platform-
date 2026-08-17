@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: amora
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app: postgres }
+  template:
+    metadata:
+      labels: { app: postgres }
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports: [{ containerPort: 5432 }]
+          env:
+            - { name: POSTGRES_USER, value: "postgres" }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: amora-secrets, key: POSTGRES_PASSWORD } }
+            - { name: POSTGRES_DB, value: "postgres" }
+          volumeMounts:
+            - { name: postgres-data, mountPath: /var/lib/postgresql/data }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres"] }
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata: { name: postgres-data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 5Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: amora
+spec:
+  selector: { app: postgres }
+  ports: [{ port: 5432, targetPort: 5432 }]
+---
+# Same idempotent bootstrap script used by docker-compose, run once per
+# rollout as a Job rather than an initContainer, so it can be re-run safely
+# any time (e.g. after adding a new service) without deleting the postgres
+# StatefulSet.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-bootstrap
+  namespace: amora
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: db-bootstrap
+          image: postgres:16-alpine
+          command: ["/bin/sh", "/scripts/bootstrap-databases.sh"]
+          env:
+            - { name: POSTGRES_USER, value: "postgres" }
+            - { name: POSTGRES_DB, value: "postgres" }
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: amora-secrets, key: POSTGRES_PASSWORD } }
+          volumeMounts:
+            - { name: bootstrap-script, mountPath: /scripts }
+      volumes:
+        - name: bootstrap-script
+          configMap:
+            name: db-bootstrap-script
+            defaultMode: 0755

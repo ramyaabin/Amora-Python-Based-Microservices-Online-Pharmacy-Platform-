@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block content %}
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% else %}
+    <h1 style="font-size:1.2rem;margin-bottom:4px;">Review Prescription</h1>
+    <span class="rx-tag" style="border-color:var(--accent);color:var(--accent);">{{ prescription.status }}</span>
+
+    <div class="med-card" style="margin-top:14px;">
+      <div>Customer: <span class="mono">{{ prescription.user_id }}</span></div>
+      <div>File type: {{ prescription.original_content_type }}</div>
+      <div>Size: {{ prescription.file_size_bytes }} bytes</div>
+    </div>
+
+    <a href="{% url 'download_prescription' prescription.id %}" target="_blank" class="btn-secondary" style="display:block;text-align:center;text-decoration:none;margin-top:12px;">
+      Open file
+    </a>
+
+    <div class="section-title">Decision</div>
+    <form method="post" action="{% url 'approve_prescription' prescription.id %}" style="margin-bottom:10px;">
+      {% csrf_token %}
+      <textarea name="notes" placeholder="Notes (optional)" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;"></textarea>
+      <button class="btn-primary" type="submit">Approve</button>
+    </form>
+    <form method="post" action="{% url 'reject_prescription' prescription.id %}" style="margin-bottom:10px;">
+      {% csrf_token %}
+      <input type="text" name="notes" placeholder="Reason (recommended)" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;">
+      <button class="btn-secondary" type="submit" style="color:#B3261E;">Reject</button>
+    </form>
+    <form method="post" action="{% url 'clarify_prescription' prescription.id %}">
+      {% csrf_token %}
+      <input type="text" name="notes" placeholder="What's unclear?" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;">
+      <button class="btn-secondary" type="submit">Request clarification</button>
+    </form>
+  {% endif %}
+{% endblock %}

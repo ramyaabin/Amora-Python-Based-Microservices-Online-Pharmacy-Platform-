@@ -1,0 +1,258 @@
+name: amora
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Idempotent database/user bootstrap. Runs EVERY `docker compose up`, not
+  # just on a brand-new postgres_data volume (unlike a
+  # docker-entrypoint-initdb.d script) - this is what makes adding a new
+  # service's database safe for anyone with a pre-existing volume, without a
+  # manual psql fix or a full `docker compose down -v` reset.
+  db_bootstrap:
+    image: postgres:16-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      PGPASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    volumes:
+      - ./infrastructure/docker/bootstrap-databases.sh:/bootstrap-databases.sh:ro
+    entrypoint: ["/bin/sh", "/bootstrap-databases.sh"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-amora}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-amora}
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth_service:
+    build: { context: ., dockerfile: services/auth_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      AUTH_DATABASE_URL: postgresql+asyncpg://auth_user:auth_pass@postgres:5432/auth_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    ports: ["8001:8001"]
+
+  medicine_service:
+    build: { context: ., dockerfile: services/medicine_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      MEDICINE_DATABASE_URL: postgresql+asyncpg://medicine_user:medicine_pass@postgres:5432/medicine_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    ports: ["8002:8002"]
+
+  cart_service:
+    build: { context: ., dockerfile: services/cart_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      CART_DATABASE_URL: postgresql+asyncpg://cart_user:cart_pass@postgres:5432/cart_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      MEDICINE_SERVICE_URL: http://medicine_service:8002
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      medicine_service: { condition: service_started }
+    ports: ["8003:8003"]
+
+  inventory_service:
+    build: { context: ., dockerfile: services/inventory_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      INVENTORY_DATABASE_URL: postgresql+asyncpg://inventory_user:inventory_pass@postgres:5432/inventory_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+      MEDICINE_SERVICE_URL: http://medicine_service:8002
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+      medicine_service: { condition: service_started }
+    ports: ["8004:8004"]
+
+  order_service:
+    build: { context: ., dockerfile: services/order_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      ORDER_DATABASE_URL: postgresql+asyncpg://order_user:order_pass@postgres:5432/order_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+      CART_SERVICE_URL: http://cart_service:8003
+      INVENTORY_SERVICE_URL: http://inventory_service:8004
+      MEDICINE_SERVICE_URL: http://medicine_service:8002
+      PRESCRIPTION_SERVICE_URL: http://prescription_service:8007
+      PAYMENT_SERVICE_URL: http://payment_service:8008
+      DELIVERY_SERVICE_URL: http://delivery_service:8009
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+      cart_service: { condition: service_started }
+      inventory_service: { condition: service_started }
+      prescription_service: { condition: service_started }
+      payment_service: { condition: service_started }
+      delivery_service: { condition: service_started }
+    ports: ["8005:8005"]
+
+  order_worker:
+    build: { context: ., dockerfile: services/order_service/Dockerfile }
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      ORDER_DATABASE_URL: postgresql+asyncpg://order_user:order_pass@postgres:5432/order_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+      CART_SERVICE_URL: http://cart_service:8003
+      INVENTORY_SERVICE_URL: http://inventory_service:8004
+      MEDICINE_SERVICE_URL: http://medicine_service:8002
+      PRESCRIPTION_SERVICE_URL: http://prescription_service:8007
+      PAYMENT_SERVICE_URL: http://payment_service:8008
+      DELIVERY_SERVICE_URL: http://delivery_service:8009
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+      order_service: { condition: service_started }
+
+  prescription_service:
+    build: { context: ., dockerfile: services/prescription_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      PRESCRIPTION_DATABASE_URL: postgresql+asyncpg://prescription_user:prescription_pass@postgres:5432/prescription_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+      PRESCRIPTION_STORAGE_DIR: /data/prescriptions
+    volumes:
+      - prescription_files:/data/prescriptions
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    ports: ["8007:8007"]
+
+  payment_service:
+    build: { context: ., dockerfile: services/payment_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      PAYMENT_DATABASE_URL: postgresql+asyncpg://payment_user:payment_pass@postgres:5432/payment_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    ports: ["8008:8008"]
+
+  delivery_service:
+    build: { context: ., dockerfile: services/delivery_service/Dockerfile }
+    restart: unless-stopped
+    environment:
+      DELIVERY_DATABASE_URL: postgresql+asyncpg://delivery_user:delivery_pass@postgres:5432/delivery_db
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+    depends_on:
+      postgres: { condition: service_healthy }
+      db_bootstrap: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+    ports: ["8009:8009"]
+
+  notification_service:
+    build: { context: ., dockerfile: services/notification_service/Dockerfile }
+    restart: unless-stopped
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8006"]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+    ports: ["8006:8006"]
+
+  notification_worker:
+    build: { context: ., dockerfile: services/notification_service/Dockerfile }
+    restart: unless-stopped
+    command: ["python", "-m", "app.consumer"]
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-amora}:${RABBITMQ_DEFAULT_PASS:-amora}@rabbitmq:5672/
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+  api_gateway:
+    build: { context: ., dockerfile: services/api_gateway/Dockerfile }
+    restart: unless-stopped
+    environment:
+      AUTH_SERVICE_URL: http://auth_service:8001
+      MEDICINE_SERVICE_URL: http://medicine_service:8002
+      CART_SERVICE_URL: http://cart_service:8003
+      INVENTORY_SERVICE_URL: http://inventory_service:8004
+      ORDER_SERVICE_URL: http://order_service:8005
+      PRESCRIPTION_SERVICE_URL: http://prescription_service:8007
+      PAYMENT_SERVICE_URL: http://payment_service:8008
+      DELIVERY_SERVICE_URL: http://delivery_service:8009
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-dev-only-insecure-secret-change-me}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+    depends_on:
+      redis: { condition: service_healthy }
+      auth_service: { condition: service_started }
+      medicine_service: { condition: service_started }
+      cart_service: { condition: service_started }
+      inventory_service: { condition: service_started }
+      order_service: { condition: service_started }
+      prescription_service: { condition: service_started }
+      payment_service: { condition: service_started }
+      delivery_service: { condition: service_started }
+    ports: ["8000:8000"]
+
+  web:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    restart: unless-stopped
+    environment:
+      API_GATEWAY_URL: http://api_gateway:8000
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-dev-only-insecure-secret-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+    depends_on:
+      api_gateway: { condition: service_started }
+    ports: ["8080:8080"]
+
+volumes:
+  postgres_data:
+  prescription_files:

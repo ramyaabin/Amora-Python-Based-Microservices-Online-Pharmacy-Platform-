@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1 style="font-size:1.2rem;margin-bottom:4px;">Pharmacist Review Queue</h1>
+  <div class="demo-banner">Approve, reject, or request clarification — every decision is manual and logged to an audit trail.</div>
+  {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+  {% elif not prescriptions %}
+    <div class="alert alert-info">Nothing pending review right now.</div>
+  {% else %}
+    {% for p in prescriptions %}
+      <a href="{% url 'review_detail' p.id %}" class="med-card" style="margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;">
+          <span class="mono" style="font-size:0.78rem;color:var(--muted);">{{ p.id|slice:":8" }}…</span>
+          <span class="rx-tag" style="border-color:var(--accent);color:var(--accent);">{{ p.status }}</span>
+        </div>
+        <div style="font-size:0.78rem;color:var(--muted);">Customer: {{ p.user_id|slice:":8" }}…</div>
+      </a>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: delivery
+  namespace: amora
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: delivery }
+  template:
+    metadata:
+      labels: { app: delivery }
+    spec:
+      containers:
+        - name: delivery
+          image: amora/delivery_service:latest  # built from services/delivery_service/Dockerfile
+          ports: [{ containerPort: 8009 }]
+          envFrom:
+            - configMapRef: { name: amora-config }
+          env:
+            - { name: DELIVERY_DATABASE_URL, value: "postgresql+asyncpg://delivery_user:delivery_pass@postgres:5432/delivery_db" }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: amora-secrets, key: JWT_SECRET } }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8009 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8009 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: delivery
+  namespace: amora
+spec:
+  selector: { app: delivery }
+  ports: [{ port: 8009, targetPort: 8009 }]

@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order
+  namespace: amora
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: order }
+  template:
+    metadata:
+      labels: { app: order }
+    spec:
+      containers:
+        - name: order
+          image: amora/order_service:latest  # built from services/order_service/Dockerfile
+          ports: [{ containerPort: 8005 }]
+          envFrom:
+            - configMapRef: { name: amora-config }
+          env:
+            - { name: ORDER_DATABASE_URL, value: "postgresql+asyncpg://order_user:order_pass@postgres:5432/order_db" }
+            - { name: CART_SERVICE_URL, value: "http://cart:8003" }
+            - { name: INVENTORY_SERVICE_URL, value: "http://inventory:8004" }
+            - { name: MEDICINE_SERVICE_URL, value: "http://medicine:8002" }
+            - { name: PRESCRIPTION_SERVICE_URL, value: "http://prescription:8007" }
+            - { name: PAYMENT_SERVICE_URL, value: "http://payment:8008" }
+            - { name: DELIVERY_SERVICE_URL, value: "http://delivery:8009" }
+            - name: JWT_SECRET
+              valueFrom: { secretKeyRef: { name: amora-secrets, key: JWT_SECRET } }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8005 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: 8005 }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order
+  namespace: amora
+spec:
+  selector: { app: order }
+  ports: [{ port: 8005, targetPort: 8005 }]

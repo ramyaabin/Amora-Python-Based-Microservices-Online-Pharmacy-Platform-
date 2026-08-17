@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block nav_home %}active{% endblock %}
+{% block content %}
+  <div class="demo-banner">
+    ⚠️ Amora is a portfolio demo pharmacy. All medicines, prices and stock shown are <strong>sample data</strong> —
+    nothing here is real medical advice or a real product.
+  </div>
+
+  {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+
+  <form hx-get="{% url 'search_results' %}" hx-target="#home-results" hx-trigger="keyup changed delay:300ms from:input">
+    <div class="searchbar">
+      <input type="text" name="q" placeholder="Search medicines, generics, brands…" autocomplete="off">
+    </div>
+  </form>
+
+  <a href="{% url 'upload_prescription' %}" class="rx-banner" style="text-decoration:none;">
+    <div>
+      <div style="font-weight:600;">Have a prescription?</div>
+      <div style="font-size:0.8rem;opacity:0.9;">Upload it and a pharmacist will review it.</div>
+    </div>
+    <span class="cta">Upload</span>
+  </a>
+
+  <div id="categories" class="section-title">Categories</div>
+  <div class="chip-row">
+    {% for c in categories %}
+      <a class="chip" hx-get="{% url 'search_results' %}?category={{ c|urlencode }}" hx-target="#home-results">{{ c }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="section-title">Featured Medicines <a href="{% url 'search' %}" style="font-size:0.8rem;color:var(--brand-dark);font-weight:500;">See all →</a></div>
+  <div id="home-results">
+    {% include "catalogue/_results.html" with medicines=medicines error=None %}
+  </div>
+{% endblock %}

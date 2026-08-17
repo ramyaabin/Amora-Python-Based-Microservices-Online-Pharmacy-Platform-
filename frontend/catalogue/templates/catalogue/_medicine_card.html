@@ -1,0 +1,10 @@
+<a class="med-card" href="{% url 'medicine_detail' m.id %}">
+  <div class="med-thumb">💊</div>
+  <div class="med-name">{{ m.name }}</div>
+  <div class="med-generic">{{ m.generic_name }}</div>
+  {% if m.prescription_required %}<span class="rx-tag">Rx required</span>{% endif %}
+  <div class="price-tag">
+    <span>${{ m.price }}</span>
+    <span class="mono" style="font-size:0.7rem;color:var(--muted);">{{ m.stock_quantity }} in stock</span>
+  </div>
+</a>
